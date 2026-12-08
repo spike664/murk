@@ -6,7 +6,6 @@ build-backend = "setuptools.build_meta"
 name = "murk"
 version = "0.1.0"
 description = "How much simulated murk and blur can an underwater object detector take?"
-readme = "README.md"
 requires-python = ">=3.10"
 license = "AGPL-3.0-only"
 # Runtime dependencies are pinned in requirements.txt.

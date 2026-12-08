@@ -54,3 +54,34 @@ review:
   crop_margin: 80         # px (annotation size) of context around the box in each panel
   panel_height: 360       # each panel is resized to this height
   label_class: fish       # class whose boxes are reviewed
+
+# Phase 4: detector training (Ultralytics YOLO11)
+train:
+  model: yolo11n.pt      # COCO-pretrained nano weights, fine-tuned on Brackish
+  imgsz: 640
+  epochs: 100            # upper limit; early stopping usually ends sooner
+  patience: 20           # stop after this many epochs without val improvement
+  batch: 16
+  workers: 2              # lowered from 4 after the first run was stopped for low system memory
+  device: 0              # first CUDA GPU
+  deterministic: true
+  project: runs          # Ultralytics output folder (git-ignored)
+  name: yolo11n_brackish
+  smoke:
+    train_images: 256    # tiny subset of the train split
+    val_images: 64       # tiny subset of the val split
+    epochs: 1
+    name: smoke
+
+# Hit rule (README Phase 5), also used for diagnostics on val
+match:
+  conf: 0.25
+  iou: 0.5
+
+# Phase 4 diagnosis of weak classes (val split only; never test)
+diagnose:
+  classes: [crab, shrimp]
+  images_per_class: 4     # val images drawn per inspected class
+  predict_batch: 16
+  train_step: 10          # every Nth train frame used for the train-vs-val recall comparison
+  small_side_px: 32       # "small" = box side below this many pixels at the 640 px model input
