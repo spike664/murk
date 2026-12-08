@@ -9,6 +9,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+import numpy as np
+
 
 @dataclass(frozen=True)
 class ClassCounts:
@@ -59,3 +61,72 @@ def eligibility_table(counts: dict[str, ClassCounts], min_objects: int, min_vide
         verdict = "reported" if c.eligible else "too few to conclude (counts only)"
         lines.append(f"| {c.cls} | {c.boxes} | {c.tracks} | {c.videos} | {verdict} |")
     return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class Agreement:
+    """Bisection vs reference grid over the same (object, blur) pairs."""
+
+    pairs: int
+    outcome_agree: int
+    both_break: int
+    within: int                       # both break and |diff| <= max_diff
+    diffs: tuple[float, ...]          # s_break(bisection) - s_break(grid), both-break pairs
+    confusion: dict                   # (bisection outcome, grid outcome) -> count
+
+    @property
+    def outcome_share(self) -> float:
+        return self.outcome_agree / self.pairs if self.pairs else float("nan")
+
+    @property
+    def within_share(self) -> float:
+        return self.within / self.both_break if self.both_break else float("nan")
+
+
+def compare_search(
+    bisection: dict, grid: dict, max_diff: float, keys: Iterable | None = None
+) -> Agreement:
+    """Compare results keyed alike; each value is (outcome, s_break or None).
+
+    ``keys`` restricts the comparison (e.g. to non-monotonic pairs); default all shared keys.
+    Raises if the two do not cover the same keys.
+    """
+    if set(bisection) != set(grid):
+        raise ValueError("bisection and grid results cover different (object, blur) pairs")
+    keys = list(bisection) if keys is None else list(keys)
+    confusion: dict = {}
+    agree = both = within = 0
+    diffs = []
+    for k in keys:
+        (ob, sb), (og, sg) = bisection[k], grid[k]
+        confusion[(ob, og)] = confusion.get((ob, og), 0) + 1
+        agree += ob == og
+        if ob == og == "break":
+            both += 1
+            d = float(sb) - float(sg)
+            diffs.append(d)
+            within += abs(d) <= max_diff + 1e-9
+    return Agreement(len(keys), agree, both, within, tuple(diffs), confusion)
+
+
+def loss_s(outcome: str, s_break: float | None) -> float:
+    """Murk strength at which an object is lost: lost_at_zero -> 0, survives_max -> +inf."""
+    if outcome == "lost_at_zero":
+        return 0.0
+    if outcome == "survives_max":
+        return float("inf")
+    if outcome == "break":
+        return float(s_break)
+    raise ValueError(f"unknown outcome {outcome!r}")
+
+
+def median_loss_s(values: Iterable[float], s_max: float) -> str:
+    """Median over ALL objects (lost at zero = 0, surviving = above s_max).
+
+    Returns '>s_max' when at least half survive, '-' with no objects.
+    """
+    v = sorted(values)
+    if not v:
+        return "-"
+    m = float(np.median(v))
+    return f">{s_max:g}" if not np.isfinite(m) else f"{m:.2f}"

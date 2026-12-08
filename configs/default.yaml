@@ -25,6 +25,15 @@ search:
   coarse_step: 0.25             # coarse scan step in s
   tolerance: 0.05               # bisection stops when the bracket is this narrow
   grid_s_step: 0.05             # step in s for the exhaustive reference grid
+  # Phase 5.2 "agrees well enough", FIXED 2026-12-08 before the grid was run: over all
+  # (object, blur) pairs of the pilot frames, outcomes (break / lost_at_zero / survives_max)
+  # agree for >= min_outcome_agreement, and where both say break, >= min_within_share of
+  # pairs have |s_break(bisection) - s_break(grid)| <= max_s_diff (grid step + tolerance).
+  # Non-monotonic pairs are included in these shares and also reported separately.
+  agreement:
+    min_outcome_agreement: 0.95
+    max_s_diff: 0.10
+    min_within_share: 0.95
 
 # Phase 3: data
 data:
@@ -85,7 +94,8 @@ diagnose:
   predict_batch: 16
   predict_conf: 0.1       # detections below this are discarded by the model; must be below
                           # every hit-rule conf used (0.25, and 0.15 in the sensitivity run)
-  check_pairs: 8          # pilot: objects drawn as last-found / first-lost pairs for an eye check
+  check_per_cell: 3       # at most this many eye-check pairs per (class, blur level),
+                          # at most one per video in each cell, so pairs vary across classes/videos
   train_step: 10          # every Nth train frame used for the train-vs-val recall comparison
   small_side_px: 32       # "small" = box side below this many pixels at the 640 px model input
 
@@ -101,11 +111,15 @@ report:
 
 # Phase 5 experiments (test split)
 experiment:
-  frame_step: 15          # every Nth test frame of each video (15 fps -> one frame per second)
+  frame_step: 5           # every Nth test frame of each video (15 fps -> 3 frames per second).
+                          # CHANGED from 15 on 2026-12-08 after seeing the pilot's clean-detection
+                          # counts: step 15 gave too few boxes for the reporting rule (e.g. ~24 fish).
+                          # The reporting rule itself was not changed.
   pilot_frames: 50        # pilot: about this many frames, spread evenly over the sampled frames
   original_width: 1920    # sigma is given in px at the original 1920x1080 video size;
                           # frames are 960 px wide, so the applied blur is sigma * 960 / 1920
   predict_batch: 16
   predict_conf: 0.1       # detections below this are discarded by the model; must be below
                           # every hit-rule conf used (0.25, and 0.15 in the sensitivity run)
-  check_pairs: 8          # pilot: objects drawn as last-found / first-lost pairs for an eye check
+  check_per_cell: 3       # at most this many eye-check pairs per (class, blur level),
+                          # at most one per video in each cell, so pairs vary across classes/videos

@@ -39,3 +39,34 @@ def test_table_marks_ineligible_classes():
     counts = class_eligibility([("fish", "v1", 1)], CLASSES, 30, 3)
     table = eligibility_table(counts, 30, 3)
     assert "too few to conclude" in table and "| fish | 1 | 1 | 1 |" in table
+
+
+def test_compare_search_counts_agreement_and_diffs():
+    from murk.analyze import compare_search
+    bis = {1: ("break", 1.0), 2: ("break", 2.0), 3: ("survives_max", None), 4: ("break", 0.5)}
+    grd = {1: ("break", 1.05), 2: ("break", 1.5), 3: ("break", 2.9), 4: ("lost_at_zero", None)}
+    a = compare_search(bis, grd, max_diff=0.10)
+    assert (a.pairs, a.outcome_agree, a.both_break, a.within) == (4, 2, 2, 1)
+    assert a.diffs == pytest.approx((-0.05, 0.5))
+    assert a.confusion[("survives_max", "break")] == 1
+    assert a.outcome_share == 0.5 and a.within_share == 0.5
+    sub = compare_search(bis, grd, 0.10, keys=[2])
+    assert (sub.pairs, sub.within) == (1, 0)
+
+
+def test_compare_search_rejects_mismatched_keys():
+    from murk.analyze import compare_search
+    with pytest.raises(ValueError):
+        compare_search({1: ("break", 1.0)}, {2: ("break", 1.0)}, 0.1)
+
+
+def test_loss_s_and_median_use_all_outcomes():
+    from murk.analyze import loss_s, median_loss_s
+    vals = [loss_s("lost_at_zero", None), loss_s("break", 1.0), loss_s("break", 2.0),
+            loss_s("survives_max", None), loss_s("survives_max", None)]
+    assert vals[0] == 0.0 and vals[-1] == float("inf")
+    assert median_loss_s(vals, 3.0) == "2.00"          # break-only median would be 1.50
+    assert median_loss_s(vals + [float("inf")], 3.0) == ">3"   # half or more survive
+    assert median_loss_s([], 3.0) == "-"
+    with pytest.raises(ValueError):
+        loss_s("unknown", None)
