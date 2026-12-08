@@ -83,5 +83,29 @@ diagnose:
   classes: [crab, shrimp]
   images_per_class: 4     # val images drawn per inspected class
   predict_batch: 16
+  predict_conf: 0.1       # detections below this are discarded by the model; must be below
+                          # every hit-rule conf used (0.25, and 0.15 in the sensitivity run)
+  check_pairs: 8          # pilot: objects drawn as last-found / first-lost pairs for an eye check
   train_step: 10          # every Nth train frame used for the train-vs-val recall comparison
   small_side_px: 32       # "small" = box side below this many pixels at the 640 px model input
+
+# Phase 5 reporting rule. FIXED on 2026-12-08 BEFORE the test set was evaluated; do not change
+# it after seeing test results. A class's breaking points are reported only if, in the clean
+# (undegraded) test frames of the experiment, at least min_found_objects of its objects are
+# found, coming from at least min_videos different videos. Objects are boxes (one per frame);
+# distinct object tracks (video + object ID) are counted and reported next to them, because
+# neighbouring frames are near-duplicates. Classes below the rule get counts only.
+report:
+  min_found_objects: 30
+  min_videos: 3
+
+# Phase 5 experiments (test split)
+experiment:
+  frame_step: 15          # every Nth test frame of each video (15 fps -> one frame per second)
+  pilot_frames: 50        # pilot: about this many frames, spread evenly over the sampled frames
+  original_width: 1920    # sigma is given in px at the original 1920x1080 video size;
+                          # frames are 960 px wide, so the applied blur is sigma * 960 / 1920
+  predict_batch: 16
+  predict_conf: 0.1       # detections below this are discarded by the model; must be below
+                          # every hit-rule conf used (0.25, and 0.15 in the sensitivity run)
+  check_pairs: 8          # pilot: objects drawn as last-found / first-lost pairs for an eye check

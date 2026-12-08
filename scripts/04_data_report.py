@@ -32,6 +32,7 @@ LICENCE = "CC BY-SA 4.0 (as stated on the Kaggle dataset page, confirmed by the 
 
 def main() -> None:
     cfg = murk.load_config()
+    rc = cfg["report"]
     dc = cfg["data"]
     root = murk.PROJECT_ROOT / cfg["paths"]["raw_data"]
     proc = murk.PROJECT_ROOT / cfg["paths"]["processed"]
@@ -181,6 +182,23 @@ def main() -> None:
            "`outputs/neighbour_check` (`scripts/08_neighbour_frames.py`). The project owner",
            "reviewed them and saw no clear lag, so labels are used as they are. This check",
            "covered only these three large fish; it does not rule out a lag elsewhere.",
+           "", "## Breaking-point reporting rule and limitations", "",
+           "Fixed on 2026-12-08, before the test set was evaluated (`report` in",
+           "`configs/default.yaml`):", "",
+           f"- A class's breaking points are reported only if at least "
+           f"{rc['min_found_objects']} of its objects",
+           f"  are found in the clean (undegraded) test frames, from at least "
+           f"{rc['min_videos']} different videos.",
+           "  Otherwise only the counts are listed, with the statement that there are too few",
+           "  to conclude.",
+           "- Objects are counted as boxes (one per frame) and, next to that, as distinct object",
+           "  tracks (video + object ID), because neighbouring frames are near-duplicates and",
+           "  many boxes can be the same animal. Two objects that share an ID in one video",
+           "  (see Checks) count as one track, so track counts can be slightly low.",
+           "- Breaking points cover only objects the detector finds in the clean frame. For weak",
+           "  classes (crab and shrimp on val: recall 0.20 and 0.00) these are likely the",
+           "  easiest, most visible individuals, so their breaking points probably overstate",
+           "  how much murk and blur a typical animal of that class can take.",
            "", "## Licence", "",
            f"- Brackish dataset: {LICENCE}.",
            "- Publishing dataset frames (e.g. the gallery) requires attribution to the dataset",

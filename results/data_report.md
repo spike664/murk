@@ -79,6 +79,24 @@ own / next frames for the fish boxes in box_check 03, 05 and 11 are in
 reviewed them and saw no clear lag, so labels are used as they are. This check
 covered only these three large fish; it does not rule out a lag elsewhere.
 
+## Breaking-point reporting rule and limitations
+
+Fixed on 2026-12-08, before the test set was evaluated (`report` in
+`configs/default.yaml`):
+
+- A class's breaking points are reported only if at least 30 of its objects
+  are found in the clean (undegraded) test frames, from at least 3 different videos.
+  Otherwise only the counts are listed, with the statement that there are too few
+  to conclude.
+- Objects are counted as boxes (one per frame) and, next to that, as distinct object
+  tracks (video + object ID), because neighbouring frames are near-duplicates and
+  many boxes can be the same animal. Two objects that share an ID in one video
+  (see Checks) count as one track, so track counts can be slightly low.
+- Breaking points cover only objects the detector finds in the clean frame. For weak
+  classes (crab and shrimp on val: recall 0.20 and 0.00) these are likely the
+  easiest, most visible individuals, so their breaking points probably overstate
+  how much murk and blur a typical animal of that class can take.
+
 ## Licence
 
 - Brackish dataset: CC BY-SA 4.0 (as stated on the Kaggle dataset page, confirmed by the project owner).
