@@ -1,0 +1,16 @@
+# Murk: pinned dependencies (Python 3.12, Windows, NVIDIA RTX 50-series / CUDA 12.8)
+# Install with: python -m pip install -r requirements.txt
+# PyTorch CUDA wheels come from the official PyTorch index; everything else from PyPI.
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+ultralytics==8.4.230
+numpy==2.5.4
+opencv-python==5.1.0.95
+pandas==3.1.2
+pyyaml==6.0.4
+matplotlib==3.11.2
+tqdm==4.70.1
+streamlit==1.68.0
+pytest==9.2.0
+ruff==0.17.6

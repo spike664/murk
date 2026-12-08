@@ -1,0 +1,56 @@
+# Murk: all settings live here. Later phases add their sections.
+seed: 0
+
+paths:
+  raw_data: data/brackish
+  processed: data/processed
+  outputs: outputs
+  results: results
+  weights: weights
+
+# Phase 2: simulated degradation (simulator units, not physical units)
+degrade:
+  # Per-channel attenuation k_c in t = exp(-k_c * s).
+  # These are CHOSEN values, not measurements: red is attenuated most, as in real water.
+  k_rgb:
+    red: 1.0
+    green: 0.7
+    blue: 0.6
+  s_max: 3.0        # murk strength range is [0, s_max]
+  sigma_max: 8.0    # Gaussian blur sigma range is [0, sigma_max] pixels at original image size
+
+# Phase 2: breaking-point search
+search:
+  blur_levels: [0, 2, 4, 6, 8]  # sigma values (pixels) at which each object is searched
+  coarse_step: 0.25             # coarse scan step in s
+  tolerance: 0.05               # bisection stops when the bracket is this narrow
+  grid_s_step: 0.05             # step in s for the exhaustive reference grid
+
+# Phase 3: data
+data:
+  annotations_dir: annotations/annotations_AAU     # AAU CSVs (semicolon-separated); same boxes as the COCO JSONs
+  annotation_csvs: [train.csv, valid.csv, test.csv]
+  shipped_frame_lists: [train.txt, valid.txt, test.txt]  # used only to know which frames were labelled
+  videos_dir: dataset/videos
+  # Annotations are in 960x540 pixel coordinates; videos are 1920x1080. Frames are
+  # extracted and downscaled to this size so boxes apply directly.
+  frame_width: 960
+  frame_height: 540
+  resize_interpolation: area   # cv2.INTER_AREA: anti-aliased downscaling
+  image_ext: .png              # lossless, so no extra compression on top of the video codec
+  frame_index_digits: 4        # "<video>-0001.png" is the first decoded frame (1-based)
+  class_names: [fish, small_fish, crab, shrimp, jellyfish, starfish]
+  alignment_offsets: 3         # frame-alignment check compares offsets -3..+3
+  alignment_background_step: 10  # every Nth frame used for the median background
+  alignment_min_box_area: 400    # ignore tiny boxes (px^2, annotation size) in the alignment check
+  alignment_scale: 0.5           # alignment check runs on frames at this fraction of annotation size
+  split_fractions: {train: 0.70, val: 0.15, test: 0.15}  # by frame count, assigned per video
+  split_trials: 20000          # random video assignments tried; the best-balanced one is kept
+  split_class_weight: 1.0      # weight of per-class box-share balance vs frame-share balance
+  box_check_images: 50         # Phase 3.5: images drawn for a visual box check
+
+# Phase 3 follow-up: neighbour-frame review of individual boxes
+review:
+  crop_margin: 80         # px (annotation size) of context around the box in each panel
+  panel_height: 360       # each panel is resized to this height
+  label_class: fish       # class whose boxes are reviewed
