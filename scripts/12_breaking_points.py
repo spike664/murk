@@ -16,6 +16,9 @@ Outputs (one directory per run):
 Usage:
   python scripts/12_breaking_points.py --pilot      # ~50 frames -> outputs/pilot/
   python scripts/12_breaking_points.py              # full run   -> results/
+  python scripts/12_breaking_points.py --setting conf015
+      # sensitivity run (config `sensitivity.settings`) on the main run's frames
+      #   -> results/sensitivity/<setting>/, state in outputs/sensitivity/<setting>/
 """
 
 from __future__ import annotations
@@ -50,14 +53,24 @@ from murk.search import BREAK, DetectionCache, search_frame
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pilot", action="store_true", help="about 50 frames, to outputs/pilot")
+    ap.add_argument("--setting", help="sensitivity setting name from config sensitivity.settings")
     args = ap.parse_args()
+    if args.pilot and args.setting:
+        ap.error("--pilot and --setting cannot be combined")
 
     cfg = murk.load_config()
     root = murk.PROJECT_ROOT
     dc, ec, sc, rc = cfg["data"], cfg["experiment"], cfg["search"], cfg["report"]
     classes = dc["class_names"]
-    out_dir = root / (cfg["paths"]["outputs"] + "/pilot" if args.pilot else cfg["paths"]["results"])
-    state_dir = out_dir if args.pilot else root / cfg["paths"]["outputs"] / "full_run"
+    setting = cfg["sensitivity"]["settings"][args.setting] if args.setting else {}
+    if args.pilot:
+        out_dir = state_dir = root / cfg["paths"]["outputs"] / "pilot"
+    elif args.setting:
+        out_dir = root / cfg["paths"]["results"] / "sensitivity" / args.setting
+        state_dir = root / cfg["paths"]["outputs"] / "sensitivity" / args.setting
+    else:
+        out_dir = root / cfg["paths"]["results"]
+        state_dir = root / cfg["paths"]["outputs"] / "full_run"
     out_dir.mkdir(parents=True, exist_ok=True)
     state_dir.mkdir(parents=True, exist_ok=True)
     bp_path, obj_path = out_dir / "breaking_points.csv", out_dir / "clean_objects.csv"
@@ -70,6 +83,10 @@ def main() -> None:
     names = [f"{v}-{i:0{dc['frame_index_digits']}d}{dc['image_ext']}" for v, i in sampled]
     with_objects = [n for n in names if gt.get(n)]
     frames = evenly_spaced(with_objects, ec["pilot_frames"]) if args.pilot else with_objects
+    if args.setting:  # must be exactly the main run's frames
+        main_done = root / cfg["paths"]["outputs"] / "full_run" / "done_frames.txt"
+        if set(main_done.read_text().split()) != set(frames):
+            raise SystemExit("sensitivity frames differ from the main run's frames; not running")
 
     # resume: keep only rows of frames recorded as done
     done = set(done_path.read_text().split()) if done_path.exists() else set()
@@ -81,12 +98,16 @@ def main() -> None:
           f"{len(frames) - len(todo)} already done, {len(todo)} to do")
 
     model = YOLO(str(root / cfg["paths"]["weights"] / "best.pt"))
-    k_bgr = k_bgr_from_rgb(cfg["degrade"]["k_rgb"])
-    conf = cfg["match"]["conf"]
+    k_bgr = k_bgr_from_rgb(setting.get("k_rgb", cfg["degrade"]["k_rgb"]))
+    conf = setting.get("conf", cfg["match"]["conf"])
+    if conf < ec["predict_conf"]:
+        raise SystemExit(f"hit-rule conf {conf} is below predict_conf {ec['predict_conf']}")
+    print(f"hit-rule conf {conf}; k_bgr {k_bgr.tolist()}")
     blur_levels = [float(b) for b in sc["blur_levels"]]
     # eye-check images are dataset frames: kept under outputs/ (git-ignored), never in results/
     check_dir = out_dir / "check" if args.pilot else state_dir / "check_pairs"
-    check_dir.mkdir(exist_ok=True)
+    if not args.setting:
+        check_dir.mkdir(exist_ok=True)
     # eye-check pairs: at most check_per_cell per (class, sigma), one video per cell;
     # existing files are counted so a resumed run continues the selection
     cells: dict[tuple[str, float], set[str]] = collections.defaultdict(set)
@@ -124,7 +145,7 @@ def main() -> None:
                                     "s_found": fmt(r.s_found),
                                     "non_monotonic": int(r.non_monotonic)})
                     cell = cells[(o["cls"], sigma)]
-                    if (r.outcome == BREAK and video not in cell
+                    if (not args.setting and r.outcome == BREAK and video not in cell
                             and len(cell) < ec["check_per_cell"]):
                         draw_pair(fs, r.object_id, sigma, r.s_found, r.s_break,
                                   check_dir / f"{frame[:-4]}__{o['cls']}__sigma{sigma:g}"

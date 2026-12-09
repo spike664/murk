@@ -96,6 +96,15 @@ Fixed on 2026-12-08, before the test set was evaluated (`report` in
   classes (crab and shrimp on val: recall 0.20 and 0.00) these are likely the
   easiest, most visible individuals, so their breaking points probably overstate
   how much murk and blur a typical animal of that class can take.
+- The coarse-scan + bisection search can overstate breaking points for objects that
+  flicker (lost briefly, then found again at stronger murk): a short loss between two
+  coarse steps is not seen, so a later loss is reported. It also undercounts
+  non-monotonic cases: on the 50 pilot frames the exhaustive grid flagged 47
+  (object, blur) pairs as non-monotonic, bisection 27
+  (`results/grid_vs_bisection.md`).
+- An object counts as lost when no detection of the right class overlaps it with
+  IoU >= 0.5. Some losses are the predicted box drifting off the object, not the
+  detection disappearing.
 
 ## Licence
 

@@ -130,3 +130,42 @@ def median_loss_s(values: Iterable[float], s_max: float) -> str:
         return "-"
     m = float(np.median(v))
     return f">{s_max:g}" if not np.isfinite(m) else f"{m:.2f}"
+
+
+def spearman(a: Sequence[float], b: Sequence[float]) -> float:
+    """Spearman rank correlation (average ranks for ties; +inf ranks highest). NaN if undefined."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    if len(a) != len(b):
+        raise ValueError("a and b differ in length")
+    if len(a) < 3:
+        return float("nan")
+    ra, rb = _average_ranks(a), _average_ranks(b)
+    if ra.std() == 0 or rb.std() == 0:
+        return float("nan")
+    return float(np.corrcoef(ra, rb)[0, 1])
+
+
+def _average_ranks(x: np.ndarray) -> np.ndarray:
+    order = np.argsort(x, kind="stable")
+    ranks = np.empty(len(x), dtype=float)
+    ranks[order] = np.arange(len(x), dtype=float)
+    for v in np.unique(x):  # average ranks of ties (works for inf too)
+        tie = x == v
+        ranks[tie] = ranks[tie].mean()
+    return ranks
+
+
+def paired_shift(main: Sequence[float], other: Sequence[float], tol: float) -> tuple[int, int, int]:
+    """Counts of objects lost earlier / about the same (|diff| <= tol) / later in ``other``.
+
+    Values are loss s (0 for lost at zero, +inf for surviving); two +inf count as the same.
+    """
+    earlier = same = later = 0
+    for m, o in zip(main, other, strict=True):
+        if m == o or abs(o - m) <= tol + 1e-9:
+            same += 1
+        elif o < m:
+            earlier += 1
+        else:
+            later += 1
+    return earlier, same, later

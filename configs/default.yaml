@@ -123,3 +123,16 @@ experiment:
                           # every hit-rule conf used (0.25, and 0.15 in the sensitivity run)
   check_per_cell: 3       # at most this many eye-check pairs per (class, blur level),
                           # at most one per video in each cell, so pairs vary across classes/videos
+
+# Phase 5.4 sensitivity runs: same frames as the main run, one setting changed at a time.
+sensitivity:
+  settings:
+    conf015:
+      conf: 0.15            # hit-rule confidence (main run: match.conf)
+    conf040:
+      conf: 0.40
+    equal_k:
+      # equal k_c for all channels: the mean of the main k_rgb (1.0, 0.7, 0.6), so the average
+      # attenuation is similar but the colour shift is gone. s values are not comparable with
+      # the main run; compare patterns (rankings), not raw s.
+      k_rgb: {red: 0.7667, green: 0.7667, blue: 0.7667}

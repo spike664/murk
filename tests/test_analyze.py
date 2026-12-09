@@ -1,5 +1,6 @@
-"""Tests for the breaking-point reporting rule."""
+"""Tests for the breaking-point reporting rule and summaries."""
 
+import numpy as np
 import pytest
 
 from murk.analyze import class_eligibility, eligibility_table
@@ -70,3 +71,21 @@ def test_loss_s_and_median_use_all_outcomes():
     assert median_loss_s([], 3.0) == "-"
     with pytest.raises(ValueError):
         loss_s("unknown", None)
+
+
+def test_spearman_is_rank_based_and_handles_inf_and_ties():
+    from murk.analyze import spearman
+    assert spearman([1, 2, 3, 4], [10, 20, 30, 40]) == pytest.approx(1.0)
+    assert spearman([1, 2, 3, 4], [1, 4, 9, float("inf")]) == pytest.approx(1.0)
+    assert spearman([1, 2, 3, 4], [4, 3, 2, 1]) == pytest.approx(-1.0)
+    assert spearman([1, 1, 2], [1, 2, 3]) == pytest.approx(0.8660254)
+    assert np.isnan(spearman([1, 2], [1, 2]))
+    assert np.isnan(spearman([1, 1, 1], [1, 2, 3]))
+
+
+def test_paired_shift_counts_direction_with_tolerance():
+    from murk.analyze import paired_shift
+    inf = float("inf")
+    main = [1.0, 1.0, 1.0, inf, 0.0]
+    other = [0.5, 1.05, 2.0, inf, inf]
+    assert paired_shift(main, other, tol=0.1) == (1, 2, 2)
