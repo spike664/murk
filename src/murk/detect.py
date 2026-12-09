@@ -74,3 +74,42 @@ def match_objects(
             result[g] = keep[d]
             used_det.add(d)
     return result
+
+
+LOSS_TAKEN = "taken_by_another_object"
+LOSS_WRONG_CLASS = "wrong_class"
+LOSS_BOX_OFF = "box_off_target"
+LOSS_VANISHED = "no_detection_nearby"
+
+
+def loss_reason(
+    gt_boxes: np.ndarray,
+    gt_classes: Sequence[int],
+    obj: int,
+    detections: Sequence[Detection],
+    conf_threshold: float,
+    iou_threshold: float,
+    min_iou: float,
+) -> str | None:
+    """Why object ``obj`` is not hit; None if it is hit.
+
+    In order: a same-class detection overlaps it enough but was matched to another object;
+    a detection of another class overlaps it enough; a same-class detection overlaps it only
+    a little (min_iou <= IoU < iou_threshold); otherwise nothing is nearby.
+    """
+    matched = match_objects(gt_boxes, gt_classes, detections, conf_threshold, iou_threshold)
+    if matched[obj] is not None:
+        return None
+    dets = [d for d in detections if d.conf >= conf_threshold]
+    if not dets:
+        return LOSS_VANISHED
+    iou = iou_matrix(np.asarray(gt_boxes, dtype=np.float64).reshape(-1, 4)[obj:obj + 1],
+                     np.array([[d.x1, d.y1, d.x2, d.y2] for d in dets]))[0]
+    same = np.array([d.cls == gt_classes[obj] for d in dets])
+    if (same & (iou >= iou_threshold)).any():
+        return LOSS_TAKEN
+    if (~same & (iou >= iou_threshold)).any():
+        return LOSS_WRONG_CLASS
+    if (same & (iou >= min_iou)).any():
+        return LOSS_BOX_OFF
+    return LOSS_VANISHED

@@ -169,3 +169,87 @@ def paired_shift(main: Sequence[float], other: Sequence[float], tol: float) -> t
         else:
             later += 1
     return earlier, same, later
+
+
+# ---------------------------------------------------------------- Phase 6 summaries
+# Loss s per object (see loss_s): 0 = lost at s = 0, +inf = still found at s_max.
+
+
+def share_detected(loss_values: Sequence[float], s_grid: Sequence[float]) -> np.ndarray:
+    """Share of objects still detected at each s: an object counts as detected while s < loss s.
+
+    lost_at_zero (loss 0) is lost at every s including 0; survives_max (+inf) is detected
+    at every s up to s_max. Empty input gives NaN.
+    """
+    v = np.asarray(loss_values, dtype=float)
+    s = np.asarray(s_grid, dtype=float)
+    if not len(v):
+        return np.full(len(s), np.nan)
+    return (v[None, :] > s[:, None] + 1e-9).mean(axis=1)
+
+
+def median_or_inf(values: Sequence[float]) -> float:
+    """Median of loss values; +inf when at least half survive (no interpolation with inf)."""
+    v = np.asarray(values, dtype=float)
+    if not len(v):
+        return float("nan")
+    return float(np.quantile(v, 0.5, method="inverted_cdf"))
+
+
+def distinct_resamples(n_videos: int) -> int:
+    """Number of different multisets a bootstrap over n videos can draw: C(2n-1, n)."""
+    from math import comb
+    return comb(2 * n_videos - 1, n_videos) if n_videos > 0 else 0
+
+
+def video_bootstrap(
+    values_by_video: dict[str, Sequence[float]],
+    n_boot: int,
+    seed: int,
+    ci: float = 0.95,
+) -> tuple[float, float]:
+    """Percentile interval of the median, resampling whole videos with replacement.
+
+    All objects of a drawn video enter together (a cluster bootstrap), so near-duplicate
+    frames of one video do not count as independent. Uses quantiles without interpolation,
+    so +inf (surviving) medians are handled. Returns (low, high); NaN for no videos.
+    """
+    videos = [np.asarray(v, dtype=float) for v in values_by_video.values() if len(v)]
+    if not videos:
+        return float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    meds = np.empty(n_boot)
+    for b in range(n_boot):
+        pick = rng.integers(0, len(videos), len(videos))
+        meds[b] = median_or_inf(np.concatenate([videos[i] for i in pick]))
+    alpha = (1 - ci) / 2
+    return (float(np.quantile(meds, alpha, method="inverted_cdf")),
+            float(np.quantile(meds, 1 - alpha, method="inverted_cdf")))
+
+
+def tertile_edges(values: Sequence[float]) -> tuple[float, float]:
+    """Cut points splitting values into thirds (1/3 and 2/3 quantiles)."""
+    v = np.asarray(values, dtype=float)
+    if not len(v):
+        raise ValueError("no values")
+    return float(np.quantile(v, 1 / 3)), float(np.quantile(v, 2 / 3))
+
+
+def tertile(value: float, edges: tuple[float, float]) -> int:
+    """0 = lowest third (value <= first edge), 1 = middle, 2 = highest third."""
+    return 0 if value <= edges[0] else (1 if value <= edges[1] else 2)
+
+
+def rms_contrast(gray: np.ndarray, boxes_xyxy: Sequence[Sequence[float]] = ()) -> float:
+    """RMS contrast: standard deviation of grey levels (0-1) outside all boxes."""
+    g = np.asarray(gray, dtype=float)
+    if g.max() > 1:
+        g = g / 255.0
+    h, w = g.shape
+    mask = np.ones((h, w), dtype=bool)
+    for x1, y1, x2, y2 in boxes_xyxy:
+        c1, r1 = max(int(np.floor(x1)), 0), max(int(np.floor(y1)), 0)
+        c2, r2 = min(int(np.ceil(x2)), w), min(int(np.ceil(y2)), h)
+        mask[r1:r2, c1:c2] = False
+    px = g[mask] if mask.any() else g.ravel()
+    return float(px.std())

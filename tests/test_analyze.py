@@ -89,3 +89,47 @@ def test_paired_shift_counts_direction_with_tolerance():
     main = [1.0, 1.0, 1.0, inf, 0.0]
     other = [0.5, 1.05, 2.0, inf, inf]
     assert paired_shift(main, other, tol=0.1) == (1, 2, 2)
+
+
+def test_share_detected_counts_lost_at_zero_and_survivors():
+    from murk.analyze import share_detected
+    inf = float("inf")
+    loss = [0.0, 1.0, 2.0, inf]
+    assert share_detected(loss, [0.0, 0.5, 1.0, 1.5, 3.0]).tolist() == [0.75, 0.75, 0.5, 0.5, 0.25]
+    assert np.isnan(share_detected([], [0.0])).all()
+
+
+def test_median_or_inf_and_distinct_resamples():
+    from murk.analyze import distinct_resamples, median_or_inf
+    inf = float("inf")
+    assert median_or_inf([0.0, 1.0, inf, inf]) == 1.0
+    assert median_or_inf([0.0, inf, inf]) == inf
+    assert distinct_resamples(3) == 10 and distinct_resamples(4) == 35
+
+
+def test_video_bootstrap_resamples_whole_videos_and_is_seeded():
+    from murk.analyze import video_bootstrap
+    vids = {"a": [1.0] * 50, "b": [2.0] * 2, "c": [3.0] * 2}
+    lo, hi = video_bootstrap(vids, n_boot=500, seed=0)
+    assert video_bootstrap(vids, n_boot=500, seed=0) == (lo, hi)
+    assert lo == 1.0 and hi in (2.0, 3.0)       # interval stays within per-video values
+    same = video_bootstrap({"a": [1.0], "b": [1.0]}, 200, 0)
+    assert same == (1.0, 1.0)
+    assert np.isnan(video_bootstrap({}, 10, 0)[0])
+
+
+def test_tertiles_split_into_thirds():
+    from murk.analyze import tertile, tertile_edges
+    edges = tertile_edges(list(range(1, 10)))
+    assert [tertile(v, edges) for v in range(1, 10)] == [0, 0, 0, 1, 1, 1, 2, 2, 2]
+    with pytest.raises(ValueError):
+        tertile_edges([])
+
+
+def test_rms_contrast_ignores_boxes():
+    from murk.analyze import rms_contrast
+    img = np.zeros((10, 10))
+    img[:, 5:] = 1.0
+    assert rms_contrast(img) == pytest.approx(0.5)
+    assert rms_contrast(img, [(5, 0, 10, 10)]) == 0.0
+    assert rms_contrast(img * 255) == pytest.approx(0.5)

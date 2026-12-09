@@ -55,3 +55,26 @@ def test_two_detections_two_objects() -> None:
 def test_no_detections_or_no_objects(n_gt: int) -> None:
     gt = np.array([[0, 0, 10, 10]])[:n_gt]
     assert match_objects(gt, [0] * n_gt, [], CONF, IOU) == [None] * n_gt
+
+
+def test_loss_reason_categories():
+    from murk.detect import (
+        LOSS_BOX_OFF,
+        LOSS_TAKEN,
+        LOSS_VANISHED,
+        LOSS_WRONG_CLASS,
+        Detection,
+        loss_reason,
+    )
+    gt = np.array([[0, 0, 10, 10], [1, 0, 11, 10]], dtype=float)
+    hit = [Detection(0, 0, 10, 10, 0, 0.9)]
+    assert loss_reason(gt, [0, 1], 0, hit, 0.25, 0.5, 0.1) is None
+    assert loss_reason(gt, [0, 0], 1, hit, 0.25, 0.5, 0.1) == LOSS_TAKEN
+    assert loss_reason(gt, [0, 1], 0, [Detection(0, 0, 10, 10, 1, 0.9)], 0.25, 0.5, 0.1) \
+        == LOSS_WRONG_CLASS
+    assert loss_reason(gt, [0, 1], 0, [Detection(0, 0, 10, 3, 0, 0.9)], 0.25, 0.5, 0.1) \
+        == LOSS_BOX_OFF
+    assert loss_reason(gt, [0, 1], 0, [Detection(50, 50, 60, 60, 0, 0.9)], 0.25, 0.5, 0.1) \
+        == LOSS_VANISHED
+    assert loss_reason(gt, [0, 1], 0, [Detection(0, 0, 10, 10, 1, 0.2)], 0.25, 0.5, 0.1) \
+        == LOSS_VANISHED

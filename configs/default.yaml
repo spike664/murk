@@ -136,3 +136,15 @@ sensitivity:
       # attenuation is similar but the colour shift is gone. s values are not comparable with
       # the main run; compare patterns (rankings), not raw s.
       k_rgb: {red: 0.7667, green: 0.7667, blue: 0.7667}
+
+# Phase 6: analysis and figures
+analysis:
+  n_boot: 2000            # bootstrap resamples (over videos, never frames)
+  ci: 0.95
+  few_videos: 5           # groups with fewer videos are flagged: intervals unreliable
+  share_at_s: 1.0         # tables report the share still detected at this murk strength
+  figures_dir: figures    # under paths.results
+  dpi: 150
+  gallery_typical_per_class: 1   # objects near the class median (sigma 0 and sigma 8 rows)
+  crop_margin: 60         # px around the box in gallery crops
+  loss_min_iou: 0.1       # loss reasons: a same-class box with IoU in [this, match.iou) = "box off target"
