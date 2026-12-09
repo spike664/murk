@@ -2,10 +2,12 @@
 
 For every 'break' row of results/breaking_points.csv the frame is degraded at s_break and the
 detector rerun. The loss is classified (src/murk/detect.py loss_reason):
-  wrong_class              a detection of another class overlaps it with IoU >= match.iou
-  box_off_target           only a same-class box with analysis.loss_min_iou <= IoU < match.iou
   taken_by_another_object  a matching same-class box went to a neighbouring object
+  box_off_target           a same-class box with analysis.loss_min_iou <= IoU < match.iou
+                           (counted here even if another-class box also overlaps it)
+  wrong_class              no such same-class box, but another class overlaps with IoU >= match.iou
   no_detection_nearby      nothing of note overlaps it
+Each row also records the best same-class and other-class IoU.
 Also checks that each object is indeed not hit at s_break (reproducibility).
 
 Writes results/loss_reasons.csv and results/loss_reasons.md.
@@ -29,6 +31,7 @@ from murk.detect import (
     LOSS_TAKEN,
     LOSS_VANISHED,
     LOSS_WRONG_CLASS,
+    best_ious,
     iou_matrix,
     loss_reason,
 )
@@ -70,6 +73,7 @@ def main() -> None:
                                  cfg["analysis"]["loss_min_iou"])
             if reason is None:
                 still_hit += 1
+            same_iou, other_iou = best_ious(boxes, cls_ids, idx, fs.memo[(s, sg)][1], mc["conf"])
             as_class = ""
             if reason == LOSS_WRONG_CLASS:  # class of the best-overlapping other-class box
                 dets = [d for d in fs.memo[(s, sg)][1]
@@ -79,7 +83,8 @@ def main() -> None:
                 as_class = classes[dets[int(np.argmax(iou))].cls]
             out.append({"frame": frame, "video": r["video"], "object_id": r["object_id"],
                         "cls": r["cls"], "sigma": r["sigma"], "s_break": r["s_break"],
-                        "reason": reason or "still_hit", "as_class": as_class})
+                        "reason": reason or "still_hit", "as_class": as_class,
+                        "best_same_iou": f"{same_iou:.3f}", "best_other_iou": f"{other_iou:.3f}"})
         if n % 50 == 0:
             print(f"[{n}/{len(by_frame)}] frames", flush=True)
     with open(res / "loss_reasons.csv", "w", newline="", encoding="utf-8") as f:
@@ -112,7 +117,15 @@ def main() -> None:
             md.append(f"| {g} | {animals} | {videos} | {'all' if sg is None else f'{sg:g}'} | "
                       f"{len(rs)} | " + " | ".join(f"{c[x] / len(rs):.0%}" for x in REASONS)
                       + " |")
-    md += ["", "Wrong class: which class the overlapping box was given", ""]
+    both = [r for r in out if r["reason"] == LOSS_BOX_OFF
+            and float(r["best_other_iou"]) >= mc["iou"]]
+    md += ["", f"Box off target includes {len(both)} losses (by class: "
+           + (", ".join(f"{k} {v}" for k, v in collections.Counter(r['cls'] for r in both)
+                        .most_common()) or "none")
+           + f") where another-class box also overlaps with IoU >= {mc['iou']}; they count as "
+           "box off target because the right-class box is there but falls just short. "
+           "`loss_reasons.csv` lists both IoUs per loss.", "",
+           "Wrong class: which class the overlapping box was given", ""]
     for g in groups[:-1]:
         c = collections.Counter(r["as_class"] for r in out
                                 if r["cls"] == g and r["reason"] == LOSS_WRONG_CLASS)

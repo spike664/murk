@@ -341,10 +341,46 @@ def main() -> None:
     md += md_class
     blur_drop = {c: (median_or_inf([o["loss"][sigmas[0]] for o in by_cls[c]]),
                      median_or_inf([o["loss"][sigmas[-1]] for o in by_cls[c]])) for c in reported}
-    md += ["## Is the blur difference between fish and the other classes box size?", "",
-           "Median loss s at sigma 0 -> sigma 8: "
+    # do the videos agree with the pooled class comparison?
+    md += ["## Do the videos agree?", "",
+           "Pooled medians, sigma 0 -> sigma 8: "
            + "; ".join(f"{c} {fmt_s(a, s_max)} -> {fmt_s(b, s_max)}"
-                       for c, (a, b) in blur_drop.items()) + ".", "",
+                       for c, (a, b) in blur_drop.items())
+           + ". Taken alone, these would say that fish lose least to blur and that starfish "
+           "withstand the most murk without blur. **The videos disagree, so neither statement "
+           "holds as a general one:** each pooled median is driven mostly by the video with the "
+           "most boxes. Range over videos (sigma 0 median; change from sigma 0 to sigma 8):",
+           ""]
+    for c in reported:
+        per_vid = collections.defaultdict(list)
+        for o in by_cls[c]:
+            per_vid[o["video"]].append(o)
+        m0 = [median_or_inf([o["loss"][sigmas[0]] for o in g]) for g in per_vid.values()]
+        chg = [median_or_inf([o["loss"][sigmas[-1]] for o in g])
+               - median_or_inf([o["loss"][sigmas[0]] for o in g]) for g in per_vid.values()]
+        chg = [x for x in chg if np.isfinite(x)]
+        md.append(f"- {c} ({len(per_vid)} videos): sigma 0 median {fmt_s(min(m0), s_max)} to "
+                  f"{fmt_s(max(m0), s_max)}; change {min(chg):+.2f} to {max(chg):+.2f}"
+                  + (f" ({len(per_vid) - len(chg)} video(s) with survivors excluded)"
+                     if len(chg) < len(per_vid) else ""))
+    md += ["",
+           "| class | video | boxes | animals | median loss s, sigma 0 | sigma 8 | change |",
+           "|---|---|---:|---:|---:|---:|---:|"]
+    for c in reported:
+        per_vid = collections.defaultdict(list)
+        for o in by_cls[c]:
+            per_vid[o["video"]].append(o)
+        for vid, g in sorted(per_vid.items(), key=lambda kv: -len(kv[1])):
+            a0 = median_or_inf([o["loss"][sigmas[0]] for o in g])
+            a8 = median_or_inf([o["loss"][sigmas[-1]] for o in g])
+            ch = "-" if not (np.isfinite(a0) and np.isfinite(a8)) else f"{a8 - a0:+.2f}"
+            md.append(f"| {c} | {short(vid)} | {len(g)} | {len({o['track'] for o in g})} | "
+                      f"{fmt_s(a0, s_max)} | {fmt_s(a8, s_max)} | {ch} |")
+    md += ["", "Read class comparisons in this report as statements about these pooled "
+           "medians and these few videos, not about fish, crab or starfish in general.", "",
+           "## Is the blur difference between fish and the other classes box size?", "",
+           "The question only applies to the pooled medians above; fish videos themselves "
+           "disagree about how much blur matters.", "",
            f"- Fish boxes are large: {pct('fish', 2)} are in the largest size third. Crab "
            f"({pct('crab', 0)}) and starfish ({pct('starfish', 0)}) are almost all in the "
            "smallest third. Class and size therefore overlap very little.",
@@ -353,7 +389,8 @@ def main() -> None:
            "different directions (e.g. large crab boxes vs large small_fish boxes at sigma 8).",
            "- Fish also differ from crab and starfish in other ways (shape, movement, "
            "contrast, which videos they appear in). **The data cannot say whether the smaller "
-           "blur effect on fish comes from box size, from the class, or from anything else "
+           "pooled blur effect on fish (not seen in every fish video) comes from box size, "
+           "from the class, or from anything else "
            "that differs between these few animals and videos.** Blur in px affects small "
            "objects more by construction, so size is a plausible candidate, not a shown cause.",
            ]

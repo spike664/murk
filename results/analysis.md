@@ -60,14 +60,38 @@ Intervals: 95% percentile bootstrap over videos (whole videos resampled, 2000 dr
 | 6 | 0.31 | 0.00 - 1.00 | 02-20 19:18: 0.06 (8); 02-21 06:50: 0.53 (58); 02-22 22:22: 1.16 (55); 03-06 22:03: 1.03 (52); 03-06 22:24: 0.00 (3); 03-19 11:42: 0.16 (27); 03-19 17:07: 0.00 (277); 03-19 19:56: 2.75 (2); 03-20 10:50: 0.56 (12); 03-21 00:58: 0.00 (2); 03-21 04:10: 0.25 (41) | 37% | 2% | 25% |
 | 8 | 0.00 | 0.00 - 0.84 | 02-20 19:18: 0.00 (8); 02-21 06:50: 0.00 (58); 02-22 22:22: 0.91 (55); 03-06 22:03: 0.88 (52); 03-06 22:24: 0.00 (3); 03-19 11:42: 0.00 (27); 03-19 17:07: 0.00 (277); 03-19 19:56: 2.53 (2); 03-20 10:50: 0.44 (12); 03-21 00:58: 0.00 (2); 03-21 04:10: 0.00 (41) | 72% | 1% | 12% |
 
+## Do the videos agree?
+
+Pooled medians, sigma 0 -> sigma 8: fish 1.19 -> 0.97; crab 1.09 -> 0.00; starfish 1.56 -> 0.00. Taken alone, these would say that fish lose least to blur and that starfish withstand the most murk without blur. **The videos disagree, so neither statement holds as a general one:** each pooled median is driven mostly by the video with the most boxes. Range over videos (sigma 0 median; change from sigma 0 to sigma 8):
+
+- fish (3 videos): sigma 0 median 0.47 to 1.81; change -0.47 to +0.78
+- crab (4 videos): sigma 0 median 0.84 to >3; change -1.19 to -0.84 (1 video(s) with survivors excluded)
+- starfish (4 videos): sigma 0 median 0.03 to 1.59; change -1.56 to -0.03
+
+| class | video | boxes | animals | median loss s, sigma 0 | sigma 8 | change |
+|---|---|---:|---:|---:|---:|---:|
+| fish | 03-06 22:03 | 52 | 1 | 1.19 | 0.88 | -0.31 |
+| fish | 02-22 22:22 | 15 | 1 | 1.81 | 2.59 | +0.78 |
+| fish | 02-20 19:18 | 8 | 1 | 0.47 | 0.00 | -0.47 |
+| crab | 03-21 04:10 | 41 | 2 | 1.19 | 0.00 | -1.19 |
+| crab | 03-19 11:42 | 27 | 2 | 0.97 | 0.00 | -0.97 |
+| crab | 02-22 22:22 | 7 | 1 | 0.84 | 0.00 | -0.84 |
+| crab | 03-19 19:56 | 2 | 1 | >3 | 2.53 | - |
+| starfish | 02-21 06:50 | 48 | 1 | 1.56 | 0.00 | -1.56 |
+| starfish | 02-22 22:22 | 33 | 1 | 1.59 | 0.91 | -0.69 |
+| starfish | 03-20 10:50 | 5 | 1 | 0.03 | 0.00 | -0.03 |
+| starfish | 03-19 17:07 | 3 | 1 | 0.78 | 0.00 | -0.78 |
+
+Read class comparisons in this report as statements about these pooled medians and these few videos, not about fish, crab or starfish in general.
+
 ## Is the blur difference between fish and the other classes box size?
 
-Median loss s at sigma 0 -> sigma 8: fish 1.19 -> 0.97; crab 1.09 -> 0.00; starfish 1.56 -> 0.00.
+The question only applies to the pooled medians above; fish videos themselves disagree about how much blur matters.
 
 - Fish boxes are large: 91% are in the largest size third. Crab (95%) and starfish (97%) are almost all in the smallest third. Class and size therefore overlap very little.
 - The few objects outside their class's usual size are too few (and from too few animals and videos) to separate the two; see the table. They also point in different directions (e.g. large crab boxes vs large small_fish boxes at sigma 8).
-- Fish also differ from crab and starfish in other ways (shape, movement, contrast, which videos they appear in). **The data cannot say whether the smaller blur effect on fish comes from box size, from the class, or from anything else that differs between these few animals and videos.** Blur in px affects small objects more by construction, so size is a plausible candidate, not a shown cause.
-- 'Lost' does not mean the same thing for each class (`results/loss_reasons.md`, at s_break, all blur levels): fish: 33% no detection nearby, 45% wrong class, 21% box off target; crab: 100% no detection nearby, 0% wrong class, 0% box off target; starfish: 97% no detection nearby, 2% wrong class, 0% box off target. Fish mostly stay detected but get another class or a box that drifts off; crab and starfish detections disappear. So the fish-vs-others blur comparison also compares different kinds of failure.
+- Fish also differ from crab and starfish in other ways (shape, movement, contrast, which videos they appear in). **The data cannot say whether the smaller pooled blur effect on fish (not seen in every fish video) comes from box size, from the class, or from anything else that differs between these few animals and videos.** Blur in px affects small objects more by construction, so size is a plausible candidate, not a shown cause.
+- 'Lost' does not mean the same thing for each class (`results/loss_reasons.md`, at s_break, all blur levels): fish: 33% no detection nearby, 42% wrong class, 25% box off target; crab: 100% no detection nearby, 0% wrong class, 0% box off target; starfish: 97% no detection nearby, 2% wrong class, 0% box off target. Fish mostly stay detected but get another class or a box that drifts off; crab and starfish detections disappear. So the fish-vs-others blur comparison also compares different kinds of failure.
 
 ### By class and size third (* = counts-only class)
 

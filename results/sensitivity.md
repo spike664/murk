@@ -172,7 +172,9 @@ Objects found clean in both runs: 537 (main 537, this setting 537).
 | all classes (pooled; dominated by small_fish) | 50 | 11 | 6 | 537 | 0.93 |
 | all classes (pooled; dominated by small_fish) | 50 | 11 | 8 | 537 | 0.98 |
 
-### Order of classes by median loss s (most robust first)
+### Order of classes by pooled median loss s (highest first)
+
+Pooled medians only; the videos of each class disagree, so this order does not hold for every video (see `results/analysis.md`).
 
 | sigma | main | equal k_c |
 |---:|---|---|

@@ -127,7 +127,9 @@ def main() -> None:
                 else:
                     md.append(f"| {g} | {animals} | {videos} | {sg:g} | {len(ks)} | {rho_s} |")
         if not raw_ok:
-            md += ["", "### Order of classes by median loss s (most robust first)", "",
+            md += ["", "### Order of classes by pooled median loss s (highest first)", "",
+                   "Pooled medians only; the videos of each class disagree, so this order "
+                   "does not hold for every video (see `results/analysis.md`).", "",
                    "| sigma | main | equal k_c |", "|---:|---|---|"]
             for sg in sigmas:
                 orders = []

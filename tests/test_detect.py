@@ -78,3 +78,15 @@ def test_loss_reason_categories():
         == LOSS_VANISHED
     assert loss_reason(gt, [0, 1], 0, [Detection(0, 0, 10, 10, 1, 0.2)], 0.25, 0.5, 0.1) \
         == LOSS_VANISHED
+
+
+def test_loss_reason_same_class_near_miss_beats_wrong_class():
+    """A same-class box just under the IoU threshold is a box-off loss even when an
+    other-class box overlaps more (the gallery's flicker case)."""
+    from murk.detect import LOSS_BOX_OFF, Detection, best_ious, loss_reason
+    gt = np.array([[0, 0, 10, 10]], dtype=float)
+    dets = [Detection(0, 0, 10, 4.9, 0, 0.26), Detection(0, 0, 10, 6, 1, 0.4)]
+    assert loss_reason(gt, [0], 0, dets, 0.25, 0.5, 0.1) == LOSS_BOX_OFF
+    same, other = best_ious(gt, [0], 0, dets, 0.25)
+    assert same == pytest.approx(0.49) and other == pytest.approx(0.6)
+    assert best_ious(gt, [0], 0, [], 0.25) == (0.0, 0.0)

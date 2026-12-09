@@ -24,9 +24,16 @@ import murk
 from murk import plot
 from murk.analyze import class_eligibility, loss_s, median_or_inf
 from murk.degrade import k_bgr_from_rgb
+from murk.detect import (
+    LOSS_BOX_OFF,
+    LOSS_TAKEN,
+    LOSS_VANISHED,
+    LOSS_WRONG_CLASS,
+    best_ious,
+    loss_reason,
+)
+from murk.draw import render
 from murk.pipeline import FrameSearch, load_gt, read_csv
-
-GT, PRED = (0, 200, 0), (230, 40, 40)  # RGB: labelled box, detections
 
 
 def pick_cases(bp: list[dict], reported: list[str], sigmas: list[float]) -> list[tuple]:
@@ -58,39 +65,40 @@ def pick_cases(bp: list[dict], reported: list[str], sigmas: list[float]) -> list
     return cases
 
 
+REASON_TEXT = {LOSS_TAKEN: "box went to another object", LOSS_BOX_OFF: "box off target",
+               LOSS_WRONG_CLASS: "wrong class", LOSS_VANISHED: "no detection nearby"}
+
+
 def crop_pair(model, cfg, gt, row, k_bgr):
+    """Both panels of one case, plus per panel: best same-class IoU and why it is not hit."""
     frame = row["frame"]
     objs = gt[frame]
     classes = cfg["data"]["class_names"]
+    mc, ac = cfg["match"], cfg["analysis"]
     boxes = np.array([o[2] for o in objs], dtype=np.float64)
+    cls_ids = [classes.index(o[1]) for o in objs]
     image = cv2.imread(str(murk.PROJECT_ROOT / cfg["paths"]["processed"] / "images" / frame))
-    fs = FrameSearch(model, image, boxes, [classes.index(o[1]) for o in objs], cfg,
-                     cfg["match"]["conf"], k_bgr)
+    fs = FrameSearch(model, image, boxes, cls_ids, cfg, mc["conf"], k_bgr)
     idx = next(i for i, o in enumerate(objs)
                if str(o[0]) == row["object_id"] and f"{o[2][0]:.4f}" == row["x1"])
     sigma = float(row["sigma"])
     x1, y1, x2, y2 = boxes[idx]
-    m = cfg["analysis"]["crop_margin"]
+    m = ac["crop_margin"]
     H, W = image.shape[:2]
-    c1, r1 = max(int(x1) - m, 0), max(int(y1) - m, 0)
-    c2, r2 = min(int(x2) + m, W), min(int(y2) + m, H)
-    out, ok = [], []
-    scale = max(1.0, (r2 - r1) / 220)  # crops are resized to ~220 px high: keep labels legible
+    region = (max(int(x1) - m, 0), max(int(y1) - m, 0), min(int(x2) + m, W),
+              min(int(y2) + m, H))
+    panels, info, ok = [], [], []
     for s, want in ((float(row["s_found"]), True), (float(row["s_break"]), False)):
         found = fs.found(None, s, sigma)
         ok.append((idx in found) == want)
-        img = cv2.cvtColor(fs.degraded(s, sigma), cv2.COLOR_BGR2RGB).copy()
-        for d in fs.memo[(s, sigma)][1]:
-            if d.conf >= fs.conf:
-                cv2.rectangle(img, (int(d.x1), int(d.y1)), (int(d.x2), int(d.y2)), PRED,
-                              round(2 * scale))
-                cv2.putText(img, f"{classes[d.cls]} {d.conf:.2f}",
-                            (int(d.x1) + 3, int(d.y1) + round(14 * scale)),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.45 * scale, PRED, round(scale),
-                            cv2.LINE_AA)
-        cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), GT, round(scale))
-        out.append(img[r1:r2, c1:c2])
-    return out, all(ok)
+        dets = fs.memo[(s, sigma)][1]
+        rgb = cv2.cvtColor(fs.degraded(s, sigma), cv2.COLOR_BGR2RGB)
+        panels.append(render(rgb, dets, classes, mc["conf"], [boxes[idx]], region,
+                             tuple(ac["gallery_tile"])))
+        same, _ = best_ious(boxes, cls_ids, idx, dets, mc["conf"])
+        reason = loss_reason(boxes, cls_ids, idx, dets, mc["conf"], mc["iou"], ac["loss_min_iou"])
+        info.append((same, REASON_TEXT.get(reason, "hit")))
+    return panels, info, all(ok)
 
 
 def main() -> None:
@@ -111,36 +119,40 @@ def main() -> None:
     gt = load_gt(cfg)
 
     plot.style()
-    ncol, tile_h, gap = 3, 220, 8
+    ncol, gap = 3, 8
     nrow = -(-len(cases) // ncol)
-    fig, axes = plt.subplots(nrow, ncol, figsize=(13, 3.0 * nrow + 0.6))
-    fig.subplots_adjust(left=0.01, right=0.99, top=1 - 0.75 / (3.0 * nrow + 0.6), bottom=0.06,
-                        wspace=0.04, hspace=0.42)
-    checks = []
+    fig, axes = plt.subplots(nrow, ncol, figsize=(13, 3.4 * nrow + 0.8))
+    fig.subplots_adjust(left=0.01, right=0.99, top=1 - 0.95 / (3.4 * nrow + 0.8), bottom=0.07,
+                        wspace=0.08, hspace=0.62)
+    checks, details = [], []
     for ax in axes.ravel():
         ax.axis("off")
     for i, (kind, row) in enumerate(cases):
-        (a, b), ok = crop_pair(model, cfg, gt, row, k_bgr)
+        (a, b), ((iou_a, _), (iou_b, why_b)), ok = crop_pair(model, cfg, gt, row, k_bgr)
         checks.append(ok)
-        a, b = (cv2.resize(x, (round(x.shape[1] * tile_h / x.shape[0]), tile_h)) for x in (a, b))
-        tile = np.hstack([a, np.full((tile_h, gap, 3), 255, np.uint8), b])
+        details.append((iou_a, iou_b, why_b))
+        tile = np.hstack([a, np.full((a.shape[0], gap, 3), 255, np.uint8), b])
         ax = axes.ravel()[i]
         ax.imshow(tile)
         ax.set_title(f"{row['cls']}, blur sigma {float(row['sigma']):g} px - {kind}\n"
-                     f"left: last found, s = {float(row['s_found']):.2f}   "
-                     f"right: first missed, s = {float(row['s_break']):.2f}",
-                     fontsize=8.5, loc="left")
+                     f"left: last found, s = {float(row['s_found']):.2f}; "
+                     f"best {row['cls']} IoU {iou_a:.3f}\n"
+                     f"right: first missed, s = {float(row['s_break']):.2f}; "
+                     f"best {row['cls']} IoU {iou_b:.3f}\n"
+                     f"not hit on the right: {why_b}", fontsize=8, loc="left")
     fig.suptitle("Last detected vs first missed (murk s in simulator units; green = labelled "
-                 "box, red = detections (class, confidence) >= "
-                 f"{cfg['match']['conf']})", x=0.01, ha="left", fontsize=10, fontweight="bold")
+                 "box, red = detections with confidence >= "
+                 f"{cfg['match']['conf']}). A hit needs the right class and IoU >= "
+                 f"{cfg['match']['iou']}.", x=0.01, ha="left", fontsize=10, fontweight="bold")
     fig.text(0.01, 0.015, plot.CREDIT, fontsize=8, color=plot.TEXT_2, ha="left", va="bottom")
     out = plot.save(fig, res / cfg["analysis"]["figures_dir"] / "gallery.png",
                     cfg["analysis"]["dpi"])
     print(f"wrote {out}; {len(cases)} cases; found at s_found and lost at s_break as stored: "
           f"{sum(checks)} of {len(checks)}")
-    for (kind, row), ok in zip(cases, checks, strict=True):
+    for (kind, row), ok, (ia, ib, why) in zip(cases, checks, details, strict=True):
         print(f"- {kind}: {row['cls']} {row['frame']} obj {row['object_id']} sigma {row['sigma']}"
-              f" s {row['s_found']} -> {row['s_break']} {'OK' if ok else 'MISMATCH'}")
+              f" s {row['s_found']} -> {row['s_break']} {'OK' if ok else 'MISMATCH'}; "
+              f"best same-class IoU {ia:.3f} -> {ib:.3f} ({why})")
 
 
 if __name__ == "__main__":

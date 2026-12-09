@@ -6,12 +6,12 @@ Reproducibility: 1789 of 1804 objects are again not hit at their stored s_break 
 
 | class | animals | videos | sigma | breaks | wrong class | box off target | taken by another object | no detection nearby |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| fish | 3 | 3 | 0 | 73 | 37% | 26% | 0% | 37% |
-| fish | 3 | 3 | 2 | 71 | 41% | 21% | 0% | 38% |
-| fish | 3 | 3 | 4 | 68 | 49% | 16% | 0% | 34% |
-| fish | 3 | 3 | 6 | 63 | 52% | 17% | 0% | 29% |
-| fish | 3 | 3 | 8 | 55 | 51% | 24% | 0% | 24% |
-| fish | 3 | 3 | all | 330 | 45% | 21% | 0% | 33% |
+| fish | 3 | 3 | 0 | 73 | 33% | 30% | 0% | 37% |
+| fish | 3 | 3 | 2 | 71 | 37% | 25% | 0% | 38% |
+| fish | 3 | 3 | 4 | 68 | 46% | 19% | 0% | 34% |
+| fish | 3 | 3 | 6 | 63 | 48% | 22% | 0% | 29% |
+| fish | 3 | 3 | 8 | 55 | 49% | 25% | 0% | 24% |
+| fish | 3 | 3 | all | 330 | 42% | 25% | 0% | 33% |
 | crab | 6 | 4 | 0 | 75 | 0% | 0% | 0% | 100% |
 | crab | 6 | 4 | 2 | 74 | 0% | 0% | 0% | 100% |
 | crab | 6 | 4 | 4 | 72 | 0% | 0% | 0% | 100% |
@@ -24,16 +24,18 @@ Reproducibility: 1789 of 1804 objects are again not hit at their stored s_break 
 | starfish | 4 | 4 | 6 | 82 | 2% | 0% | 0% | 96% |
 | starfish | 4 | 4 | 8 | 36 | 6% | 0% | 0% | 92% |
 | starfish | 4 | 4 | all | 375 | 2% | 0% | 0% | 97% |
-| all classes pooled (dominated by small_fish) | 50 | 11 | 0 | 469 | 8% | 25% | 1% | 65% |
-| all classes pooled (dominated by small_fish) | 50 | 11 | 2 | 447 | 8% | 22% | 1% | 68% |
-| all classes pooled (dominated by small_fish) | 50 | 11 | 4 | 414 | 10% | 20% | 1% | 68% |
-| all classes pooled (dominated by small_fish) | 50 | 11 | 6 | 329 | 11% | 14% | 1% | 73% |
-| all classes pooled (dominated by small_fish) | 50 | 11 | 8 | 145 | 21% | 13% | 0% | 63% |
-| all classes pooled (dominated by small_fish) | 50 | 11 | all | 1804 | 10% | 20% | 1% | 68% |
+| all classes pooled (dominated by small_fish) | 50 | 11 | 0 | 469 | 7% | 26% | 1% | 65% |
+| all classes pooled (dominated by small_fish) | 50 | 11 | 2 | 447 | 7% | 23% | 1% | 68% |
+| all classes pooled (dominated by small_fish) | 50 | 11 | 4 | 414 | 9% | 20% | 1% | 68% |
+| all classes pooled (dominated by small_fish) | 50 | 11 | 6 | 329 | 10% | 15% | 1% | 73% |
+| all classes pooled (dominated by small_fish) | 50 | 11 | 8 | 145 | 21% | 14% | 0% | 63% |
+| all classes pooled (dominated by small_fish) | 50 | 11 | all | 1804 | 9% | 21% | 1% | 68% |
+
+Box off target includes 13 losses (by class: fish 12, small_fish 1) where another-class box also overlaps with IoU >= 0.5; they count as box off target because the right-class box is there but falls just short. `loss_reasons.csv` lists both IoUs per loss.
 
 Wrong class: which class the overlapping box was given
 
-- fish: crab 78, shrimp 41, small_fish 21, jellyfish 10
+- fish: crab 67, shrimp 40, small_fish 21, jellyfish 10
 - crab: none
 - starfish: crab 6, fish 2
 
