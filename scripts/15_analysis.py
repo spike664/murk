@@ -1,6 +1,6 @@
 """Phase 6: breaking-point analysis and figures (main run, results/breaking_points.csv).
 
-Rules (PROGRESS.md, Phase 6 notes):
+Rules:
 - loss s per object and blur level: break -> s_break, lost_at_zero -> 0, survives_max -> above
   s_max (3). Medians use ALL objects, never "break" outcomes only.
 - Results are shown for the classes that meet the reporting rule, each on its own; classes below

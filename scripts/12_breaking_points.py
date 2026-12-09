@@ -19,6 +19,9 @@ Usage:
   python scripts/12_breaking_points.py --setting conf015
       # sensitivity run (config `sensitivity.settings`) on the main run's frames
       #   -> results/sensitivity/<setting>/, state in outputs/sensitivity/<setting>/
+  python scripts/12_breaking_points.py --frames-from outputs/full_run/done_frames.txt \
+      --out outputs/verify/main
+      # reproducibility rerun of a stored frame list into a fresh folder (no eye-check pairs)
 """
 
 from __future__ import annotations
@@ -54,16 +57,22 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pilot", action="store_true", help="about 50 frames, to outputs/pilot")
     ap.add_argument("--setting", help="sensitivity setting name from config sensitivity.settings")
+    ap.add_argument("--frames-from", help="file listing the frames to run (rerun check)")
+    ap.add_argument("--out", help="output folder for a rerun check (with --frames-from)")
     args = ap.parse_args()
     if args.pilot and args.setting:
         ap.error("--pilot and --setting cannot be combined")
+    if bool(args.frames_from) != bool(args.out) or (args.out and (args.pilot or args.setting)):
+        ap.error("--frames-from and --out go together, without --pilot or --setting")
 
     cfg = murk.load_config()
     root = murk.PROJECT_ROOT
     dc, ec, sc, rc = cfg["data"], cfg["experiment"], cfg["search"], cfg["report"]
     classes = dc["class_names"]
     setting = cfg["sensitivity"]["settings"][args.setting] if args.setting else {}
-    if args.pilot:
+    if args.out:
+        out_dir = state_dir = root / args.out
+    elif args.pilot:
         out_dir = state_dir = root / cfg["paths"]["outputs"] / "pilot"
     elif args.setting:
         out_dir = root / cfg["paths"]["results"] / "sensitivity" / args.setting
@@ -83,6 +92,8 @@ def main() -> None:
     names = [f"{v}-{i:0{dc['frame_index_digits']}d}{dc['image_ext']}" for v, i in sampled]
     with_objects = [n for n in names if gt.get(n)]
     frames = evenly_spaced(with_objects, ec["pilot_frames"]) if args.pilot else with_objects
+    if args.frames_from:
+        frames = (root / args.frames_from).read_text().split()
     if args.setting:  # must be exactly the main run's frames
         main_done = root / cfg["paths"]["outputs"] / "full_run" / "done_frames.txt"
         if set(main_done.read_text().split()) != set(frames):
@@ -106,7 +117,8 @@ def main() -> None:
     blur_levels = [float(b) for b in sc["blur_levels"]]
     # eye-check images are dataset frames: kept under outputs/ (git-ignored), never in results/
     check_dir = out_dir / "check" if args.pilot else state_dir / "check_pairs"
-    if not args.setting:
+    draw_checks = not (args.setting or args.out)
+    if draw_checks:
         check_dir.mkdir(exist_ok=True)
     # eye-check pairs: at most check_per_cell per (class, sigma), one video per cell;
     # existing files are counted so a resumed run continues the selection
@@ -145,7 +157,7 @@ def main() -> None:
                                     "s_found": fmt(r.s_found),
                                     "non_monotonic": int(r.non_monotonic)})
                     cell = cells[(o["cls"], sigma)]
-                    if (not args.setting and r.outcome == BREAK and video not in cell
+                    if (draw_checks and r.outcome == BREAK and video not in cell
                             and len(cell) < ec["check_per_cell"]):
                         draw_pair(fs, r.object_id, sigma, r.s_found, r.s_break,
                                   check_dir / f"{frame[:-4]}__{o['cls']}__sigma{sigma:g}"
